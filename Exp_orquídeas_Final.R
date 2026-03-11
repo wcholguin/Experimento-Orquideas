@@ -28,6 +28,45 @@ View(Orquideas)
 summary(Orquideas)
 str(Orquideas)
 
+## 3.1. estadisticos 
+resumen <- Orquideas %>%
+  group_by(Medio, Capsula) %>%
+  summarise(
+    n = n(),
+    media = mean(tasa_germinacion, na.rm = TRUE),
+    mediana = median(tasa_germinacion, na.rm = TRUE),
+    DE = sd(tasa_germinacion, na.rm = TRUE),
+    min = min(tasa_germinacion),
+    max = max(tasa_germinacion)
+  )
+
+resumen
+
+
+# 3.2 Boxplot agrupado (Medio en eje X, colores por Cápsula)
+ggplot(Orquideas, aes(x = Medio, y = tasa_germinacion, fill = Capsula)) +
+  geom_boxplot(alpha = 0.7, outlier.color = "red", outlier.shape = 16) +
+  scale_fill_manual(
+    values = c("MAD" = "#1b9e77", "VER" = "#d95f02", "SEC" = "#7570b3"),
+    labels = c("Madura", "Verde", "Seca")
+  ) +
+  labs(
+    title = "Tasa de germinación por medio de cultivo y estado de cápsula",
+    subtitle = "Los puntos rojos indican valores atípicos",
+    x = "Medio de cultivo",
+    y = "Tasa de germinación (proporción)",
+    fill = "Estado de cápsula"
+  ) +
+  scale_y_continuous(limits = c(0, 1), breaks = seq(0, 1, 0.2)) +
+  theme_minimal(base_size = 12) +
+  theme(
+    plot.title = element_text(face = "bold", hjust = 0.5),
+    plot.subtitle = element_text(hjust = 0.5, color = "gray30"),
+    legend.position = "bottom",
+    panel.grid.minor = element_blank()
+  )
+
+
 ### 4. Convertir variables a factores
 Orquideas$Tipo_Siembra<-as.factor(Orquideas$Tipo_Siembra)
 Orquideas$Medio<-as.factor(Orquideas$Medio)
@@ -73,23 +112,25 @@ if (shapiro.test_ok$p.value > 0.05) {
 } else {
   cat("Se rechaza la hipótesis de normalidad (p =", shapiro.test_ok$p.value, ")\n")
 }
-qqnorm(modelo_Orqfull$residuals)
 
-ggplot(modelo_Orqfull, aes(x = modelo_Orqfull$residuals)) +
-  geom_histogram(fill = "olivedrab4", color = "salmon4", binwidth = 0.01) +
-  labs(title = "Histograma de residuos", x = "Residuos", y = "Frecuencia")
+# 8.1.1. Gráfico Q-Q 
 
+qqnorm(residuals(modelo_Orqfull), 
+       main = "Gráfico Q-Q de residuos",
+       xlab = "Cuantiles teóricos", 
+       ylab = "Residuos observados",
+       pch = 19, col = "darkblue")
+qqline(residuals(modelo_Orqfull), col = "red", lwd = 2)
+grid()  # Añade cuadrícula para mejor legibilidad
 
-#############FUERA DE CLASE#############
-# Gráficos de normalidad
-#par(mfrow = c(1, 2))
-qqnorm(residuals(modelo_Orqfull), main = "Q-Q plot de residuos")
-qqline(residuals(modelo_Orqfull), col = "red")
+# 8.1.2. Histograma 
+#ggplot(modelo_Orqfull, aes(x = modelo_Orqfull$residuals)) +
+  #geom_histogram(fill = "olivedrab4", color = "salmon4", binwidth = 0.05) +
+  #labs(title = "Histograma de residuos", x = "Residuos", y = "Frecuencia")
+
 hist(residuals(modelo_Orqfull), main = "Histograma de residuos",
-     xlab = "Residuos", col = "olivedrab4", border = "salmon4")
-#par(mfrow = c(1, 1))
+     xlab = "Residuos", ylab = "Frecuencia", col = "olivedrab4", border = "salmon4")
 
-###############################
 
 ##  8.2. Homogeneidad de varianzas
 leveneTest(modelo_Orqfull)
@@ -127,7 +168,7 @@ residuos_df <- data.frame(
 )
 
 ggplot(residuos_df, aes(x = ID, y = Residuos)) +
-  geom_point(color = "darkorange", size = 2, alpha = 0.6) +
+  geom_point(color = "purple", size = 2, alpha = 0.6) +
   geom_hline(yintercept = 0, linetype = "dotted", color = "blue", size = 0.8) +
   labs(
     title = "Residuos del modelo vs ID del frasco",
@@ -173,10 +214,13 @@ eff_size(comparacion_Medio,sigma(modelo_Orqfull),edf=df.residual(modelo_Orqfull)
 #9.1.6 Gráfico de medias con comparaciones
 plot(comparacion_Medio,comparisons=TRUE)
 
+
+
 ## 9.2. Efecto principal Capsula
 
 comparacion_Capsula<-emmeans(modelo_Orqfull, pairwise~Capsula, adjust="tukey")#Capsula -  tasa_germinacion
 comparacion_Capsula
+
 
 # 9.2.1 Medias Estimadas
 comparacion_Capsula$emmeans
@@ -200,17 +244,14 @@ plot(comparacion_Capsula,comparisons=TRUE)
 ## 9.3. Interacción Medio x Cápsula
 
 # 9.3.1 Medias estimadas para cada combinación (en la escala transformada)
-
-
-medias_int <- emmeans(modelo_Orqfull, ~ Medio * Capsula)# tasa_germinacion
+medias_int <- emmeans(modelo_Orqfull, ~ Medio * Capsula)
 medias_int
 
-# 9.3.2 intervalos de confianza de las medias Nota: (necesario para gráficos)
+# 9.3.2 intervalos de confianza de las medias - Nota: (necesario para gráficos)
 
 comparacion_Med_Capsula<-emmeans(modelo_Orqfull, pairwise~Medio*Capsula, adjust="tukey") #- dia_primer_protocormo
 gruposIC<-summary(comparacion_Med_Capsula)$emmeans
 gruposIC
-
 
 # =============================================================
 # 9.3.2.1. Retransformación A Proporción (escala original)
@@ -225,7 +266,22 @@ medias_proporcion <- gruposIC %>%
     upper_prop = (sin(upper.CL))^2
   )
 
-medias_proporcion[, c("Medio", "Capsula","SE","df", "emmean_prop", "lower_prop", "upper_prop")]
+medias_int_Escala_Original<-data.frame(medias_proporcion[,c("Medio", "Capsula","SE","df", "emmean_prop", "lower_prop", "upper_prop")])
+medias_int_Escala_Original
+
+
+#9.3.3. Matriz de valores p (comparaciones)
+pwpm(medias_int)
+pwpm(medias_int_Escala_Original)
+
+#9.3.4  Tamaño del efecto para las comparaciones
+eff_size(medias_int,sigma(modelo_Orqfull),edf=81)
+
+
+#9.3.5 Gráfico de medias con comparaciones
+plot(medias_int,comparisons=TRUE)
+
+
 
 ## 9.4. Gráficos Descriptivos y de Interacción
 
@@ -258,8 +314,6 @@ ggplot(medias_proporcion, aes(x = Medio, y = emmean_prop, colour = Capsula, grou
   theme_minimal()
 
 
-
-
 # 9.5. Grupos Homogéneos (HSD.test)
 
 # 9.5.1 Para el factor Capsula
@@ -284,6 +338,7 @@ plot(homog_inter, cex.names = 0.5, cex = 0.6, las = 2,
      main = "Grupos homogéneos para la interacción Medio:Capsula")
 
 
+
 ######## Justificar la Muestra del Exeperimento
 
 library(pwr)
@@ -304,142 +359,3 @@ potencia
 #a η² ≈ 0.20). Este valor supera el umbral convencional de efecto grande (f = 0.4) y 
 #asegura que el estudio tenga la sensibilidad necesaria para identificar diferencias 
 #biológicamente significativas entre los tratamientos
-
-
-#####MEJORADO
-
-####### JUSTIFICACIÓN DEL TAMAÑO MUESTRAL (ANÁLISIS DE POTENCIA) #######
-
-library(pwr)
-
-# Parámetros para el cálculo de potencia (diseño balanceado)
-# k = 3 (número de niveles del factor Medio)
-# n = 30 (número de observaciones por nivel de Medio)
-# f = 0.5 (tamaño del efecto grande, según Cohen)
-# sig.level = 0.05 (nivel de significancia)
-
-potencia <- pwr.anova.test(k = 3, n = 30, f = 0.5, sig.level = 0.05)
-print(potencia)
-
-# Interpretación de resultados
-potencia_obtenida <- potencia$power
-cat("\n=== RESULTADO DEL ANÁLISIS DE POTENCIA ===\n")
-cat("Potencia calculada:", round(potencia_obtenida, 4), "\n")
-cat("Interpretación: La probabilidad de detectar un efecto grande (f = 0.5)\n")
-cat("es del", round(potencia_obtenida * 100, 2), "%, muy superior al 80% recomendado.\n")
-cat("Esto indica que el tamaño muestral (n = 30 por nivel de Medio) es más que suficiente\n")
-cat("para identificar diferencias significativas entre los tratamientos, si éstas existen.\n")
-
-# Texto para el informe
-
-cat("\n=== JUSTIFICACIÓN DEL TAMAÑO MUESTRAL ===\n")
-cat("Para determinar si el tamaño de muestra empleado en el experimento es adecuado,\n")
-cat("se realizó un análisis de potencia a priori siguiendo los criterios de Cohen (1988).\n")
-cat("Se consideró un diseño balanceado con k = 3 niveles del factor Medio,\n")
-cat("un tamaño muestral de n = 30 observaciones por nivel (total 90 observaciones),\n")
-cat("un nivel de significancia α = 0.05 y un tamaño del efecto grande (f = 0.5).\n\n")
-
-cat("La elección de f = 0.5 se basa en dos razones:\n")
-cat("1) La literatura sobre germinación in vitro de orquídeas reporta diferencias\n")
-cat("   marcadas entre tratamientos, lo que corresponde a efectos grandes.\n")
-cat("2) El valor f = 0.5 supera el umbral convencional de efecto grande (f = 0.4),\n")
-cat("   asegurando que el estudio tenga la sensibilidad para detectar diferencias\n")
-cat("   biológicamente relevantes.\n\n")
-
-cat("El análisis arrojó una potencia de", round(potencia_obtenida, 4), 
-    "es decir, un", round(potencia_obtenida * 100, 2), "% de probabilidad de detectar\n")
-cat("un efecto de magnitud f = 0.5 si éste realmente existe. Este valor supera ampliamente\n")
-cat("el mínimo recomendado del 80%, lo que confirma que el tamaño muestral empleado\n")
-cat("es suficiente para garantizar la validez de las inferencias estadísticas.\n")
-
-
-
-
-##Método 1: Aproximación mediante el tamaño del efecto parcial (η²p)
-
-# Tamaño del efecto observado para la interacción (de tu ANOVA)
-# Tomado de la tabla ANOVA: Sum Sq interacción = 0.1809, Residual = 0.4615
-eta2_interaccion <- 0.1809 / (0.1809 + 0.4615)  # η² parcial
-eta2_interaccion  # aproximadamente 0.28
-
-# Convertir a f² de Cohen
-f2 <- eta2_interaccion / (1 - eta2_interaccion)
-
-# grados de libertad de la interacción
-u <- 4  # (3-1)*(3-1) = 4
-v <- 81 # grados residuales
-
-# Potencia observada (post-hoc)
-potencia_interaccion <- pwr.f2.test(u = u, v = v, f2 = f2, sig.level = 0.05)
-print(potencia_interaccion)
-
-
-### Interpretación: La potencia será > 0.99, confirmando que el diseño también 
-### tiene alta sensibilidad para detectar la interacción observada.
-
-
-
-## Método 2: Cálculo a priori para la interacción
-
-# Supongamos que queremos detectar un efecto pequeño-mediano en la interacción
-# f² = 0.15 (equivalente a η² ≈ 0.13)
-f2_deseado <- 0.15
-u <- 4  # gl interacción
-v_deseado <- pwr.f2.test(u = u, f2 = f2_deseado, sig.level = 0.05, power = 0.8)$v
-n_total_necesario <- v_deseado + u + 1  # aproximación
-n_por_celda <- n_total_necesario / 9    # 9 combinaciones
-
-cat("Para detectar f² =", f2_deseado, "con 80% de potencia, se necesitan aproximadamente",
-    ceiling(n_por_celda), "observaciones por combinación\n")
-
-## Método 3: Usar el paquete Superpower (más avanzado)
-
-# install.packages("Superpower")
-library(Superpower)
-
-# Definir las medias poblacionales esperadas (en escala transformada)
-# según tus resultados observados (aproximadamente)
-medias <- c(0.828, 0.604, 0.846,  # MAD
-            0.318, 0.102, 0.200,  # SEC
-            0.730, 0.398, 0.510)  # VER
-
-design <- ANOVA_design(
-  design = "3b*3b",  # dos factores entre-sujetos con 3 niveles cada uno
-  n = 10,            # observaciones por celda
-  mu = medias,
-  sd = 0.075,        # desviación estándar de los residuos (de tu modelo)
-  labelnames = c("Medio", "AC", "CA", "E", 
-                 "Capsula", "MAD", "SEC", "VER")
-)
-
-power_result <- ANOVA_power(design, alpha = 0.05, nsims = 500)
-print(power_result)
-
-
-##=================Fera de Clase// tamaño del efecto==========================
-# Ajustar modelo
-modelo <- lm(tasa_germinacion ~ Medio * Capsula, data = Orquideas)
-
-# Obtener sigma y edf
-sigma_modelo <- sigma(modelo)
-edf_modelo <- df.residual(modelo)
-
-# Crear objeto emmeans (por ejemplo, para interacción)
-medias_int <- emmeans(modelo, ~ Medio * Capsula)
-
-# Calcular tamaño del efecto para todas las comparaciones por pares
-eff_size(medias_int, sigma = sigma_modelo, edf = edf_modelo)
-
-###########Fuera de Clase
-### Tamaño del efecto#####################
-# Para el modelo factorial completo
-library(effectsize)
-eta_squared(modelo_Orqfull, partial = TRUE)   # eta cuadrado parcial
-eta_squared(modelo_Orqfull, partial = FALSE)  # eta cuadrado
-omega_squared(modelo_Orqfull)                  # omega cuadrado
-
-
-library(lsr)
-etaSquared(modelo_Orqfull, type = 3)  # Proporciona η² y η² parcial
-
-####Fuera de Clase##########################
