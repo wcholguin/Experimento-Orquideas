@@ -342,20 +342,60 @@ plot(homog_inter, cex.names = 0.5, cex = 0.6, las = 2,
 ######## Justificar la Muestra del Exeperimento
 
 library(pwr)
-#    n = número de observaciones por nivel de Medio (30, porque 3 cápsulas x 10 repeticiones)
+## Cálculo para la interacción
+k <- 9  # porque hay 9 combinaciones posibles (3×3).
+n<- 10  # porque cada combinación tiene 10 réplicas.
+delta <- 0.15  # diferencia entre la mejor combinación (E.MAD, media transformada ≈ 1.175) y la siguiente (AC.VER ≈ 1.026), es decir, δ = 0.149 ≈ 0.15.
+sigma <- 0.07548  # Residual standard error: 0.07548 de summary(modelo_Orqfull)
+alpha <- 0.05 #nivel de significancia
+
+# Tamaño del efecto f (Cohen)
+f <- delta / (sigma * sqrt(2*k))
+f
 #    f = 0.5 (tamaño del efecto Muy grande, según Cohen) grande 0.4
 #    sig.level = 0.05
-potencia <- pwr.anova.test(k = 3, n = 30, f = 0.5, sig.level = 0.05)
-potencia
+ 
+##Potencia
+pwr.anova.test(k = k, n = n, f = f, sig.level = alpha)
 
-#    La potencia obtenida es > 0.9908997, lo que indica que con este tamaño muestral
-#    se tiene una probabilidad casi del 100% de detectar un efecto grande.
+## Interpretción: Con este tamaño del efecto (f = 0.468, considerado grande), el experimento tiene 
+## una potencia de 87.8% para detectar diferencias significativas entre las 9 medias (considerando 
+## todas las combinaciones como grupos independientes). Este valor es aceptable, aunque ligeramente 
+## por debajo del 90% recomendado en algunos contextos.
 
-#Para determinar el tamaño muestral adecuado, se realizó un análisis de potencia a 
-#priori basado en los criterios de Cohen (1988). Dada la naturaleza del experimento y 
-#los resultados reportados en la literatura sobre germinación in vitro de orquídeas, 
-#donde las diferencias entre tratamientos suelen ser marcadas, se consideró relevante 
-#detectar un tamaño del efecto grande a muy grande, correspondiente a f = 0.5 (equivalente
-#a η² ≈ 0.20). Este valor supera el umbral convencional de efecto grande (f = 0.4) y 
-#asegura que el estudio tenga la sensibilidad necesaria para identificar diferencias 
-#biológicamente significativas entre los tratamientos
+## Método correcto para la potencia de la interacción
+##Obtener η² parcial de la interacción de la tabla ANOVA:
+
+## Suma de cuadrados de la interacción = 0.1809
+##Suma de cuadrados residual = 0.4615
+##η² parcial = 0.1809 / (0.1809 + 0.4615) = 0.282
+n2 <- 0.1809 / (0.1809 + 0.4615)
+n2
+
+#Convertir a f² de Cohen:
+f2<-n2/(1-n2)
+f2
+
+##Usar pwr.f2.test con:
+  
+u = 4  ##(gl numerador de la interacción)
+v = 81 ##(gl denominador, residuales)
+alpha = 0.05 #nivel de significancia
+
+##Potencia
+library(pwr)
+pwr.f2.test(u = u, v = v, f2 = f2, sig.level = alpha)
+
+
+## Interpretción: Por lo tanto, la potencia para detectar la interacción es 99.93%, lo que confirma la excelente sensibilidad del diseño.
+
+##Comentario: 
+##Su cálculo con pwr.anova.test(k=9) es válido si quisiera evaluar la potencia para detectar diferencias 
+##globales entre las 9 combinaciones, pero no responde a la pregunta específica sobre la interacción. 
+##El método correcto usando pwr.f2.test con los grados de libertad de la interacción (u=4) arroja 
+##una potencia prácticamente del 100%, lo que demuestra que el experimento fue altamente sensible para 
+##detectar la interacción observada.
+
+##Si desea incluir ambos enfoques en su informe, puede explicar brevemente esta distinción, mostrando 
+##que el diseño es potente tanto para efectos globales como para la interacción, pero siempre es 
+##preferible usar el método que se alinea con la hipótesis de interés.
